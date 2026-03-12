@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-setup-action:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: latest
+            version: ""
+          - name: pinned
+            version: "0.7.0"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Setup oleander-cli
+        uses: ./
+        with:
+          version: ${{ matrix.version }}
+
+      - name: Verify oleander is available
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          command -v oleander
+          oleander --version
+
+          if [[ -n "${{ matrix.version }}" ]]; then
+            installed_version="$(oleander --version)"
+            if [[ "${installed_version}" != *"${{ matrix.version }}"* ]]; then
+              echo "::error::Expected oleander version ${{ matrix.version }}, got: ${installed_version}"
+              exit 1
+            fi
+          fi
