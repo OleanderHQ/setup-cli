@@ -1,90 +1,43 @@
-name: setup-oleander-cli
-description: Install oleander-cli on Ubuntu runners using Oleander's official APT repository.
+name: Set up oleander CLI
+description: Install the oleander CLI, add it to PATH, and sign in with an API key.
+branding:
+  icon: terminal
+  color: green
 
 inputs:
+  api-key:
+    description: oleander API key. Leave empty to install the CLI only.
+    required: false
+    default: ""
   version:
-    description: Exact oleander-cli APT package version to install. Leave empty to install the latest available version from the Oleander APT repository.
+    description: Exact CLI version to install. Defaults to the latest.
     required: false
     default: ""
 
 runs:
   using: composite
   steps:
-    - name: Validate runner
-      shell: bash
-      run: |
-        set -euo pipefail
-
-        if [[ "${RUNNER_OS}" != "Linux" ]]; then
-          echo "::error::setup-oleander-cli currently supports Ubuntu runners only. Detected RUNNER_OS=${RUNNER_OS}."
-          exit 1
-        fi
-
-        . /etc/os-release
-        if [[ "${ID}" != "ubuntu" ]]; then
-          echo "::error::setup-oleander-cli currently supports Ubuntu runners only. Detected ${PRETTY_NAME}."
-          exit 1
-        fi
-
-    - name: Configure Oleander APT repository
-      shell: bash
-      run: |
-        set -euo pipefail
-
-        echo "Installing APT prerequisites..."
-        sudo apt-get update
-        DEBIAN_FRONTEND=noninteractive sudo apt-get install -y --no-install-recommends curl ca-certificates gnupg
-
-        echo "Installing Oleander signing key..."
-        curl -fsSL https://oleander-cli-releases.s3.amazonaws.com/keys/oleander-archive-keyring.gpg \
-          | sudo tee /usr/share/keyrings/oleander-archive-keyring.gpg > /dev/null
-
-        echo "Configuring Oleander APT source..."
-        sudo tee /etc/apt/sources.list.d/oleander.sources > /dev/null <<'EOF'
-        Types: deb
-        URIs: https://oleander-cli-releases.s3.amazonaws.com/apt
-        Suites: stable
-        Components: main
-        Signed-By: /usr/share/keyrings/oleander-archive-keyring.gpg
-        EOF
-
-        echo "Refreshing package indexes..."
-        sudo apt-get update
-
-    - name: Install oleander-cli
+    - name: Install oleander CLI
       shell: bash
       env:
-        INPUT_VERSION: ${{ inputs.version }}
+        OLEANDER_VERSION: ${{ inputs.version }}
+        OLEANDER_NO_MODIFY_PATH: "1"
       run: |
         set -euo pipefail
-
-        install_target="oleander-cli"
-        if [[ -n "${INPUT_VERSION}" ]]; then
-          echo "Requested oleander-cli version: ${INPUT_VERSION}"
-
-          if ! apt-cache madison oleander-cli | awk '{ print $3 }' | grep -Fxq "${INPUT_VERSION}"; then
-            echo "::error::Requested oleander-cli version '${INPUT_VERSION}' is not available in the configured APT repository."
-            echo "Available versions:"
-            apt-cache madison oleander-cli || true
-            exit 1
-          fi
-
-          install_target="oleander-cli=${INPUT_VERSION}"
-        else
-          echo "No version requested. Installing the latest available oleander-cli package."
-        fi
-
-        DEBIAN_FRONTEND=noninteractive sudo apt-get install -y --no-install-recommends "${install_target}"
-
-    - name: Verify installation
-      shell: bash
-      run: |
-        set -euo pipefail
-
-        if ! command -v oleander >/dev/null 2>&1; then
-          echo "::error::oleander was not found on PATH after installation."
+        if [[ "${RUNNER_OS}" == "Windows" ]]; then
+          echo "::error::setup-cli supports Linux and macOS runners."
           exit 1
         fi
+        curl -fsSL https://oleander.dev/install.sh | sh
+        echo "$HOME/.oleander/bin" >> "$GITHUB_PATH"
+        "$HOME/.oleander/bin/oleander" --version
 
-        echo "oleander installed at: $(command -v oleander)"
-        oleander --version
+    - name: Sign in
+      if: inputs.api-key != ''
+      shell: bash
+      env:
+        OLEANDER_API_KEY: ${{ inputs.api-key }}
+      run: |
+        set -euo pipefail
+        "$HOME/.oleander/bin/oleander" configure --profile ci
+        echo "OLEANDER_PROFILE=ci" >> "$GITHUB_ENV"
