@@ -12,37 +12,42 @@ permissions:
 
 jobs:
   test-setup-action:
-    runs-on: ubuntu-latest
+    name: ${{ matrix.os }} / ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, macos-latest]
+        name: [latest, pinned]
         include:
           - name: latest
             version: ""
           - name: pinned
-            version: "0.7.0"
+            version: "0.51.0"
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Setup oleander-cli
+      - name: Set up oleander CLI
         uses: ./
         with:
           version: ${{ matrix.version }}
 
       - name: Verify oleander is available
         shell: bash
+        env:
+          EXPECTED_VERSION: ${{ matrix.version }}
         run: |
           set -euo pipefail
-
           command -v oleander
-          oleander --version
-
-          if [[ -n "${{ matrix.version }}" ]]; then
-            installed_version="$(oleander --version)"
-            if [[ "${installed_version}" != *"${{ matrix.version }}"* ]]; then
-              echo "::error::Expected oleander version ${{ matrix.version }}, got: ${installed_version}"
-              exit 1
-            fi
+          installed="$(oleander --version)"
+          echo "$installed"
+          if [[ -n "${EXPECTED_VERSION}" && "${installed}" != *"${EXPECTED_VERSION}"* ]]; then
+            echo "::error::expected ${EXPECTED_VERSION}, got ${installed}"
+            exit 1
+          fi
+          if [[ -n "${OLEANDER_PROFILE:-}" ]]; then
+            echo "::error::OLEANDER_PROFILE is set without api-key"
+            exit 1
           fi
