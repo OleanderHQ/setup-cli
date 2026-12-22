@@ -17,13 +17,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
         name: [latest, pinned]
         include:
           - name: latest
             version: ""
           - name: pinned
-            version: "0.51.0"
+            version: "1.0.0"
 
     steps:
       - name: Check out repository
@@ -47,7 +47,7 @@ jobs:
             echo "::error::expected ${EXPECTED_VERSION}, got ${installed}"
             exit 1
           fi
-          if [[ -n "${OLEANDER_PROFILE:-}" ]]; then
-            echo "::error::OLEANDER_PROFILE is set without api-key"
+          if [[ -n "${OLEANDER_API_KEY:-}" ]]; then
+            echo "::error::OLEANDER_API_KEY is set without api-key"
             exit 1
           fi

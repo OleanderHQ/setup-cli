@@ -1,16 +1,16 @@
 name: Set up oleander CLI
-description: Install the oleander CLI, add it to PATH, and sign in with an API key.
+description: Install the oleander CLI, add it to PATH, and optionally set an API key for later steps.
 branding:
   icon: terminal
   color: green
 
 inputs:
   api-key:
-    description: oleander API key. Leave empty to install the CLI only.
+    description: oleander API key. When set, later steps get it as OLEANDER_API_KEY. Leave empty to install the CLI only.
     required: false
     default: ""
   version:
-    description: Exact CLI version to install. Defaults to the latest.
+    description: Exact CLI version to install, like 1.0.0. Defaults to the latest.
     required: false
     default: ""
 
@@ -18,26 +18,36 @@ runs:
   using: composite
   steps:
     - name: Install oleander CLI
+      if: runner.os != 'Windows'
       shell: bash
       env:
         OLEANDER_VERSION: ${{ inputs.version }}
         OLEANDER_NO_MODIFY_PATH: "1"
       run: |
         set -euo pipefail
-        if [[ "${RUNNER_OS}" == "Windows" ]]; then
-          echo "::error::setup-cli supports Linux and macOS runners."
-          exit 1
-        fi
-        curl -fsSL https://oleander.dev/install.sh | sh
+        curl -fsSL https://oleander.dev/install | sh
         echo "$HOME/.oleander/bin" >> "$GITHUB_PATH"
         "$HOME/.oleander/bin/oleander" --version
 
-    - name: Sign in
+    - name: Install oleander CLI
+      if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        OLEANDER_VERSION: ${{ inputs.version }}
+        OLEANDER_NO_MODIFY_PATH: "1"
+      run: |
+        $ErrorActionPreference = 'Stop'
+        Invoke-RestMethod https://oleander.dev/install.ps1 | Invoke-Expression
+        $bin = Join-Path $HOME '.oleander\bin'
+        Add-Content -Path $env:GITHUB_PATH -Value $bin
+        & (Join-Path $bin 'oleander.exe') --version
+
+    - name: Set API key
       if: inputs.api-key != ''
       shell: bash
       env:
-        OLEANDER_API_KEY: ${{ inputs.api-key }}
+        INPUT_API_KEY: ${{ inputs.api-key }}
       run: |
         set -euo pipefail
-        "$HOME/.oleander/bin/oleander" configure --profile ci
-        echo "OLEANDER_PROFILE=ci" >> "$GITHUB_ENV"
+        echo "::add-mask::${INPUT_API_KEY}"
+        echo "OLEANDER_API_KEY=${INPUT_API_KEY}" >> "$GITHUB_ENV"
