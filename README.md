@@ -3,7 +3,7 @@
   <img src=".github/logo/light.svg" alt="oleander" width="160">
 </picture>
 
-# setup-cli
+# Setup CLI Action
 
 GitHub Action that installs the [oleander](https://oleander.dev) CLI, and adds it to `PATH`, so later steps can run any `oleander` command. Works on Linux, macOS, and Windows runners.
 
